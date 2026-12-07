@@ -1,0 +1,26 @@
+# Optional free scheduler: asks the app to dispatch waiting jobs and read finished ones every 15 minutes.
+# GitHub disables scheduled workflows in a PUBLIC repository after 60 days without repository activity (check the current
+# GitHub docs); if jobs stop being picked up, re-enable it in the Actions tab. Any other free cron service works too.
+name: Tick
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -eu
+          [ -n "$APP_URL" ] && [ -n "$CRON_SECRET" ] || { echo "APP_URL variable and CRON_SECRET secret are required"; exit 1; }
+          curl -fsS --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/ocr"

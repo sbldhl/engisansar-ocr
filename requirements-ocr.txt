@@ -1,0 +1,5 @@
+# OCR engine for scanned pages. Large (several hundred MB) but CPU-only, and free to run on GitHub-hosted runners.
+# PaddleOCR is Apache-2.0. Check the licence of every model it downloads before relying on it commercially.
+# Versions are deliberately left to resolve at install time; pin them in your own fork once you have a working run.
+paddlepaddle>=3.0,<4
+paddleocr>=3.0,<4

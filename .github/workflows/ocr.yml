@@ -1,0 +1,70 @@
+# Runs ONE OCR job. Started only by the EngiSansar app through the GitHub API (workflow_dispatch).
+# Security: there is no pull_request / pull_request_target / push trigger, so a fork or a pull request can never reach the
+# secrets. Dispatch needs a token with write access to THIS repo. Inputs are validated and passed through env, never
+# interpolated into a shell script.
+name: OCR worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "EngiSansar OCR job id (ocr_...)"
+        required: true
+        type: string
+      app_url:
+        description: "Public https URL of the app (ignored when the repository variable APP_URL is set)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ocr-${{ inputs.job_id }}   # the same job is never run twice at once
+  cancel-in-progress: false
+
+jobs:
+  ocr:
+    runs-on: ubuntu-latest        # public repo: 4 vCPU / 16 GB RAM, no GPU, free. Private repo: 2 vCPU / 8 GB and your free minutes.
+    timeout-minutes: 90           # GitHub's hard limit is 6 hours per job; keep it much lower so a stuck job frees the runner.
+    steps:
+      - name: Validate inputs
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          APP_URL_INPUT: ${{ inputs.app_url }}
+          APP_URL_VAR: ${{ vars.APP_URL }}
+        run: |
+          set -eu
+          printf '%s' "$JOB_ID" | grep -Eq '^ocr_[A-Za-z0-9_-]{4,70}$' || { echo "invalid job id"; exit 1; }
+          url="${APP_URL_VAR:-$APP_URL_INPUT}"
+          printf '%s' "$url" | grep -Eq '^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$' || { echo "APP_URL must be a plain https origin"; exit 1; }
+          if [ -n "$APP_URL_VAR" ] && [ -n "$APP_URL_INPUT" ] && [ "${APP_URL_VAR%/}" != "${APP_URL_INPUT%/}" ]; then echo "app_url differs from the repository variable APP_URL"; exit 1; fi
+          echo "APP_URL=${url%/}" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ocr.txt
+
+      - name: System libraries
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr libgl1 libglib2.0-0
+
+      - name: Python packages
+        run: pip install -r requirements.txt -r requirements-ocr.txt
+
+      - name: Cache OCR models
+        uses: actions/cache@v4
+        with:
+          path: ~/.paddlex
+          key: paddlex-models-v1
+
+      - name: Read the paper
+        env:
+          OCR_WORKER_SECRET: ${{ secrets.OCR_WORKER_SECRET }}
+          JOB_ID: ${{ inputs.job_id }}
+          OCR_ENGINE: ${{ vars.OCR_ENGINE || 'auto' }}
+        run: python -m worker.main
