@@ -64,5 +64,8 @@ class Api:
     def pages(self, pages: list[dict]) -> bool:
         return bool(self.call("pages", pages=pages).get("cancel"))
 
-    def finish(self, ok: bool, pages_total: int, error: str = "", cancelled: bool = False) -> dict:
-        return self.call("finish", ok=ok, pagesTotal=pages_total, error=error[:300], cancelled=cancelled)
+    def finish(self, ok: bool, pages_total: int, error: str = "", cancelled: bool = False, note: str = "") -> dict:
+        body = {"ok": ok, "pagesTotal": pages_total, "error": error[:300], "cancelled": cancelled}
+        if note:
+            body["note"] = note[:300]  # engine summary shown to the admin (which engine read which pages, any fallback)
+        return self.call("finish", **body)

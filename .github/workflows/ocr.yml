@@ -44,23 +44,32 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"        # the version the pinned packages were tested on
           cache: pip
           cache-dependency-path: |
             requirements.txt
             requirements-ocr.txt
+            constraints-ocr.txt
 
       - name: System libraries
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr libgl1 libglib2.0-0
 
       - name: Python packages
-        run: pip install -r requirements.txt -r requirements-ocr.txt
+        run: pip install -r requirements.txt -r requirements-ocr.txt -c constraints-ocr.txt && pip check
 
       - name: Cache OCR models
         uses: actions/cache@v4
         with:
           path: ~/.paddlex
-          key: paddlex-models-v1
+          key: paddlex-models-v1-ppocrv6-medium   # bump when PADDLE_DET_MODEL / PADDLE_REC_MODEL change
+
+      # A successful install proves nothing. This reads a real image-only PDF with the real engine(s) BEFORE the job touches
+      # the paper. If it fails the workflow fails here, with the reason in the log, and no paper is marked as read.
+      # OCR_ENGINE=auto needs PaddleOCR and Tesseract both healthy. To run on Tesseract only, set OCR_ENGINE=tesseract on purpose.
+      - name: OCR smoke test
+        env:
+          OCR_ENGINE: ${{ vars.OCR_ENGINE || 'auto' }}
+        run: python -m worker.smoke --engine "$OCR_ENGINE"
 
       - name: Read the paper
         env:

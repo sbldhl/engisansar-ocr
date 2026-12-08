@@ -1,5 +1,6 @@
-# Core (always installed). All permissively licensed: pypdfium2 (BSD-3 / Apache-2.0), requests (Apache-2.0), Pillow (HPND).
-pypdfium2>=4.30,<6
-requests>=2.32,<3
-Pillow>=10.3,<13
-numpy>=1.26,<3
+# Core packages, exact versions (all permissively licensed): pypdfium2 BSD-3 / Apache-2.0, requests Apache-2.0, Pillow HPND, numpy BSD-3.
+# Tested together with requirements-ocr.txt on Python 3.12. Change a pin only together with a passing smoke test.
+pypdfium2==5.15.2
+requests==2.34.2
+Pillow==13.0.0
+numpy==2.3.5

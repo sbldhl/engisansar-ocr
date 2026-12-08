@@ -19,6 +19,7 @@ class PageResult:
     words: int
     low_words: int
     math_hint: bool
+    error: str | None = None  # kept in the worker's job note, not sent per page (the app has no per-page error column)
 
     def as_payload(self) -> dict:
         return {
@@ -62,8 +63,31 @@ def read_text_page(pdf_page, number: int) -> PageResult | None:
     return PageResult(number, "text", "pdf-text", lines, None, words, 0, math_hint(lines))
 
 
+class RenderError(Exception):
+    """The page could not be turned into an image (corrupt page, impossible size). A content problem, not an engine problem."""
+
+
+MAX_RENDER_PIXELS = 36_000_000  # about A0 at 150 dpi; larger pages are scaled down instead of exhausting RAM
+
+
+def render_scale(width_pt: float, height_pt: float, dpi: int) -> float:
+    if not (width_pt > 0 and height_pt > 0):
+        raise RenderError("page has no size")
+    scale = dpi / 72
+    if width_pt * height_pt * scale * scale > MAX_RENDER_PIXELS:
+        scale = (MAX_RENDER_PIXELS / (width_pt * height_pt)) ** 0.5
+    return scale
+
+
 def render_page(pdf_page, dpi: int = 200):
-    return pdf_page.render(scale=dpi / 72).to_pil().convert("RGB")
+    try:
+        w, h = pdf_page.get_size()
+        scale = render_scale(w, h, dpi)
+        return pdf_page.render(scale=scale).to_pil().convert("RGB")
+    except RenderError:
+        raise
+    except Exception as e:  # pypdfium2 raises plain exceptions for broken pages
+        raise RenderError(f"{type(e).__name__}: {str(e)[:120]}") from e
 
 
 def group_boxes(items: list[tuple[float, float, float, float, str, float]]) -> list[tuple[str, list[float]]]:

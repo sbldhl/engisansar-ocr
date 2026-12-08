@@ -1,5 +1,9 @@
-# OCR engine for scanned pages. Large (several hundred MB) but CPU-only, and free to run on GitHub-hosted runners.
-# PaddleOCR is Apache-2.0. Check the licence of every model it downloads before relying on it commercially.
-# Versions are deliberately left to resolve at install time; pin them in your own fork once you have a working run.
-paddlepaddle>=3.0,<4
-paddleocr>=3.0,<4
+# PaddleOCR engine for scanned pages. CPU only. Several hundred MB. Apache-2.0 (check each downloaded model's licence before commercial use).
+# EXACT pins. These were tested together on Python 3.12 (Linux x86_64). The old ranges ("paddlepaddle>=3.0,<4") let pip pick
+# whatever was newest on the day, which is how the oneDNN failure reached production unnoticed.
+# Install with:  pip install -r requirements.txt -r requirements-ocr.txt -c constraints-ocr.txt
+# Never raise a pin without running:  python -m worker.smoke --engine paddleocr   (needs internet to download the models).
+paddlepaddle==3.3.1
+paddleocr==3.8.0
+paddlex==3.8.0
+opencv-contrib-python==4.10.0.84
